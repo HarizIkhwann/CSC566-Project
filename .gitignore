@@ -145,6 +145,7 @@ cython_debug/
 Thumbs.db
 
 # Project-specific ignores
+dataset.zip
 dataset/
 data/
 *.model
