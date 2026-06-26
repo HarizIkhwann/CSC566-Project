@@ -1,3 +1,4 @@
+import json
 import os
 import numpy as np
 import matplotlib.pyplot as plt
@@ -15,7 +16,8 @@ from sklearn.metrics import (
 # 1. Configuration & Constants
 # =====================================================================
 TRAIN_DIR = "dataset/train"
-VAL_DIR = "dataset/val"
+VAL_DIR   = "dataset/val"
+TEST_DIR  = "dataset/test"
 
 IMG_SIZE = (224,224)
 BATCH_SIZE = 32
@@ -27,12 +29,14 @@ EPOCHS = 15
 # Train data generator with data augmentation to prevent overfitting
 train_datagen = ImageDataGenerator(
     rescale=1.0/255.0,
-    rotation_range=20,
-    width_shift_range=0.1,
-    height_shift_range=0.1,
+    rotation_range=30,
+    width_shift_range=0.15,
+    height_shift_range=0.15,
     shear_range=0.1,
-    zoom_range=0.2,
+    zoom_range=0.25,
     horizontal_flip=True,
+    vertical_flip=True,
+    brightness_range=[0.7, 1.3],
     fill_mode="nearest"
 )
 
@@ -51,6 +55,15 @@ train_generator = train_datagen.flow_from_directory(
 # Load validation images from directories
 val_generator = val_datagen.flow_from_directory(
     VAL_DIR,
+    target_size=IMG_SIZE,
+    batch_size=BATCH_SIZE,
+    class_mode="categorical",
+    shuffle=False
+)
+ 
+# Load hold-out test images (never seen during training or hyperparameter tuning)
+test_generator = val_datagen.flow_from_directory(
+    TEST_DIR,
     target_size=IMG_SIZE,
     batch_size=BATCH_SIZE,
     class_mode="categorical",
@@ -98,6 +111,9 @@ base_model.trainable = False
 model = models.Sequential([
     base_model,
     layers.GlobalAveragePooling2D(),
+    layers.Dense(256, activation="relu"),
+    layers.BatchNormalization(),
+    layers.Dropout(0.4),
     layers.Dense(128, activation="relu"),
     layers.Dropout(0.3),
     layers.Dense(num_classes, activation="softmax")
@@ -116,11 +132,27 @@ model.summary()
 # =====================================================================
 # 5. Model Training
 # =====================================================================
+# Define callbacks: early stopping, best-model checkpointing, and LR reduction
+callbacks = [
+    tf.keras.callbacks.EarlyStopping(
+        monitor="val_accuracy", patience=5,
+        restore_best_weights=True, verbose=1
+    ),
+    tf.keras.callbacks.ModelCheckpoint(
+        "tomato_disease_model.keras",
+        monitor="val_accuracy", save_best_only=True, verbose=1
+    ),
+    tf.keras.callbacks.ReduceLROnPlateau(
+        monitor="val_loss", factor=0.5, patience=3, verbose=1
+    )
+]
+
 # Train the model with training generator and validate on validation generator
 history = model.fit(
     train_generator,
     validation_data=val_generator,
-    epochs=EPOCHS
+    epochs=EPOCHS,
+    callbacks=callbacks
 )
 
 # =====================================================================
@@ -155,12 +187,12 @@ plt.savefig("training_curves.png", dpi=150)
 plt.show()
 
 # =====================================================================
-# 7. Model Evaluation & Classification Report
+# 7. Model Evaluation on Hold-Out TEST Set
 # =====================================================================
-# Reset validation generator to ensure order alignment
-val_generator.reset()
-y_true = val_generator.classes
-y_pred_probs = model.predict(val_generator)
+# Use the unseen test set for all final reported metrics
+test_generator.reset()
+y_true = test_generator.classes
+y_pred_probs = model.predict(test_generator)
 y_pred = np.argmax(y_pred_probs, axis=1)
 
 # Calculate classification metrics
@@ -220,10 +252,28 @@ plt.savefig("sample_predictions.png", dpi=150)
 plt.show()
 
 # =====================================================================
-# 10. Save Model
+# 10. Save Model, Class Indices & Phase 1 Metrics
 # =====================================================================
-model.save("tomato_disease_model.h5")
-print("Model saved as tomato_disease_model.h5")
+# Save model in modern .keras format
+model.save("tomato_disease_model.keras")
+print("Model saved as tomato_disease_model.keras")
+
+# Save class index map for use in inference / fine-tuning scripts
+with open("class_indices.json", "w") as f:
+    json.dump(train_generator.class_indices, f, indent=2)
+print("Class indices saved as class_indices.json")
+
+# Persist Phase 1 evaluation metrics for comparison in finetune.py
+phase1_metrics = {
+    "accuracy":  float(test_accuracy),
+    "error":     float(error_rate),
+    "precision": float(precision),
+    "recall":    float(recall),
+    "f1":        float(f1)
+}
+with open("phase1_metrics.json", "w") as f:
+    json.dump(phase1_metrics, f, indent=2)
+print("Phase 1 metrics saved as phase1_metrics.json")
 
 # =====================================================================
 # 11. Helper Function for Single Image Inference (Optional / Unused)
