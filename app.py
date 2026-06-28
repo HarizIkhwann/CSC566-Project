@@ -18,9 +18,10 @@ st.set_page_config(
 def load_model():
     """Load the best available model: fine-tuned preferred, .keras before .h5."""
     candidates = [
+        "tomato_disease_model.keras",
         "tomato_disease_model_finetuned.keras",
         "tomato_disease_model_finetuned.h5",
-        "tomato_disease_model.keras",
+        
         "tomato_disease_model.h5",
     ]
     for path in candidates:

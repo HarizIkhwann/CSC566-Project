@@ -1,0 +1,7 @@
+{
+  "Bacterial_spot": 0,
+  "Early_blight": 1,
+  "Late_blight": 2,
+  "Leaf_Mold": 3,
+  "healthy": 4
+}
