@@ -6,30 +6,40 @@ An image classification system powered by deep learning to identify and classify
 
 ## Features
 
-- **Transfer Learning**: Employs `MobileNetV2` (pre-trained on ImageNet) to extract high-quality features from images, frozen to prevent overfitting.
+- **Transfer Learning**: Employs `MobileNetV2` (pre-trained on ImageNet) to extract high-quality features from images, frozen in the first phase, then partly unfrozen for fine-tuning.
 - **Robust Preprocessing & Augmentation**: Utilizes `ImageDataGenerator` for real-time augmentation (rotation, shifts, shears, zooms, and horizontal flips) to improve generalization on training data.
 - **Comprehensive Evaluation**:
   - Training vs. Validation Loss and Accuracy curve plotting.
   - Multi-class classification report detailing Precision, Recall, F1-Score, and Accuracy.
   - Interactive Seaborn-based Confusion Matrix heatmaps.
 - **Visual Validation**: Generates visual comparisons of actual vs. predicted labels with confidence percentages on test/validation samples.
-- **Model Export**: Saves model checkpoints (`tomato_disease_model.h5`) for downstream deployment or single-image inference.
+- **Model Export**: Saves model checkpoints (`tomato_disease_model.keras`) for downstream deployment or single-image inference.
+
+---
+
+## Results
+
+The first training phase (frozen MobileNetV2 base) scored **90.1% accuracy** and a macro F1 of 0.899 on the hold-out
+test set, across five classes: bacterial spot, early blight, late blight, leaf mold and healthy
+(see `phase1_metrics.json`).
+
+![Confusion matrix after fine-tuning](confusion_matrix_finetuned.png)
 
 ---
 
 ## Repository Layout
 
 ```tree
-├── .venv/                         # Local python virtual environment (ignored by Git)
-├── dataset/                       # Train and validation images (ignored by Git)
-│   ├── train/
-│   └── val/
-├── .gitignore                     # Git exclusion rules
-├── README.md                      # Project documentation
-├── requirements.txt               # Pinned direct dependencies
-├── tomato_disease_classification.py # Main training & evaluation script
-├── tomato_disease_model.h5        # Trained model checkpoint (ignored by Git)
-└── *.png                          # Generated plots & visualization outputs (ignored by Git)
+├── clean_dataset.py                  # Deletes corrupted images before training
+├── create_test_split.py              # Moves half of val/ into a hold-out test set
+├── tomato_disease_classification.py  # Phase 1: training and evaluation
+├── finetune.py                       # Phase 2: unfreezes the last 30 base layers
+├── app.py                            # Streamlit app for classifying a photo
+├── tomato_disease_model.keras        # Trained model used by the app
+├── class_indices.json                # Class name to index map
+├── phase1_metrics.json               # Phase 1 test results
+├── requirements.txt                  # Dependencies
+└── dataset/                          # Images (ignored by Git)
 ```
 
 ---
@@ -57,19 +67,25 @@ Install all required dependencies (TensorFlow, NumPy, Scikit-Learn, Matplotlib, 
 pip install -r requirements.txt
 ```
 
-### 3. Run Training & Evaluation Pipeline
-Ensure your dataset is placed under `dataset/train` and `dataset/val`, then execute the training script:
+### 3. Try the App
+The trained model is included, so no dataset is needed:
 
 ```bash
+streamlit run app.py
+```
+
+### 4. Train It Yourself
+Place the dataset under `dataset/train` and `dataset/val`, then run in this order:
+
+```bash
+python clean_dataset.py                  # permanently deletes corrupted images
+python create_test_split.py
 python tomato_disease_classification.py
+python finetune.py
 ```
 
 ---
 
-## Outputs & Visualizations
-Upon completing training, the pipeline generates several diagnostic figures:
-- `sample_images.png`: Preview of random augmented training images with labels.
-- `training_curves.png`: Side-by-side plots of loss and accuracy trajectories.
-- `confusion_matrix.png`: Heatmap demonstrating misclassifications across plant classes.
-- `sample_predictions.png`: Visual verification grid displaying sample predictions with confidence scores.
-- `tomato_disease_model.h5`: The exported Keras model weights.
+## Team
+
+A group project for CSC566 at UiTM. See the [contributors](https://github.com/HarizIkhwann/CSC566-Project/graphs/contributors).
